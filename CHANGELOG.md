@@ -2,6 +2,13 @@
 
 Versioning: [release-please](https://github.com/googleapis/release-please) (release PR on `main`).
 
+## [1.0.0](https://github.com/u-niq/s3-artifact-transfer/compare/v0.3.0...v1.0.0) (2026-11-29)
+
+
+### CI
+
+* **release:** move the major tag (v1) on every release ([#5](https://github.com/u-niq/s3-artifact-transfer/issues/5)) ([523f2a2](https://github.com/u-niq/s3-artifact-transfer/commit/523f2a2d18fee30fb2a0b5720ef22bc568813063))
+
 ## [0.3.0](https://github.com/u-niq/s3-artifact-transfer/compare/v0.2.4...v0.3.0) (2026-11-29)
 
 
