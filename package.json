@@ -42,7 +42,7 @@
     "release:patch": "node scripts/release.mjs patch",
     "release:minor": "node scripts/release.mjs minor",
     "release:major": "node scripts/release.mjs major",
-    "test:unit": "node --test \"lib/**/*.test.ts\" \"upload/**/*.test.ts\" \"download/**/*.test.ts\"",
+    "test:unit": "node --test \"test/**/*.test.ts\"",
     "test:integration": "bash test/integration.sh"
   },
   "devDependencies": {

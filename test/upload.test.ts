@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { contentTypeFor } from "../lib/content-type.ts";
 import { checkName, humanSize, versionGe } from "../lib/common.ts";
-import { retentionClass, retentionTag, summaryMarkdown } from "./upload.ts";
+import { retentionClass, retentionTag, summaryMarkdown } from "../upload/upload.ts";
 
 test("retention: rounded up to the next class, 90 days has no tag", () => {
     assert.deepEqual([1, 4, 7, 8, 31, 90].map(retentionClass), [1, 7, 7, 14, 90, 90]);

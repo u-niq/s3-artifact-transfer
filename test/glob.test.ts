@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { commonDir, matchesPathOrParent, parsePatterns, resolveFiles } from "./glob.ts";
+import { commonDir, matchesPathOrParent, parsePatterns, resolveFiles } from "../lib/glob.ts";
 
 test("globs: * and ? stay within a segment, ** spans segments, classes, braces", () => {
     assert.ok(matchesPathOrParent("a.txt", "*.txt", false));

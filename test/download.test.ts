@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isUnsafeRelKey, sortAttempts } from "./download.ts";
+import { isUnsafeRelKey, sortAttempts } from "../download/download.ts";
 
 test("attempts: numeric order, newest first, filters", () => {
     const folders = ["1", "10", "2", "x"];
