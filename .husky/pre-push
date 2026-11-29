@@ -1,5 +1,7 @@
-# release gate: the commit that ends up as the tip of main must carry a release tag (vX.Y.Z,
-# created by `pnpm release:patch|minor|major`). Other branches, tag pushes and deletions are not checked.
+# release gate: a push to main that changes what users of the actions run (action.yml files and the code in
+# upload/, download/, lib/) must end in a commit with a release tag (vX.Y.Z, created by
+# `pnpm release:patch|minor|major`). Workflows, tests, tooling and docs can be pushed without a release.
+# Other branches, tag pushes and deletions are not checked.
 # stdin: one line per pushed ref: <local ref> <local sha> <remote ref> <remote sha>
 status=0
 
@@ -8,7 +10,10 @@ if [ "$(git config --type=bool push.followTags)" != "true" ]; then
     printf '\033[33m⚠ push.followTags is not set to true: Please set it to true for this project:\033[0m \n      git config push.followTags true\n'
 fi
 
-while read -r local_ref local_sha remote_ref remote_sha; do
+# paths that end up in users' workflows
+runtime='^(action\.yml|(upload|download|lib)/.*)$'
+
+while read -r _local_ref local_sha remote_ref remote_sha; do
     [ "$remote_ref" = "refs/heads/main" ] || continue
 
     # deleting the ref: all-zero sha
@@ -16,12 +21,24 @@ while read -r local_ref local_sha remote_ref remote_sha; do
 
     short=$(git rev-parse --short "$local_sha")
     tags=$(git tag --points-at "$local_sha" --list 'v[0-9]*.[0-9]*.[0-9]*')
-    if [ -z "$tags" ]; then
-        printf '\033[31m✖\033[0m push to main blocked: %s has no release tag (vX.Y.Z)\n' "$short"
-        echo "  run: pnpm release:patch  (or :minor / :major), then: git push origin main --follow-tags"
+    if [ -n "$tags" ]; then
+        printf '\033[32m✔\033[0m %s carries release tag %s\n' "$short" "$(echo "$tags" | tr '\n' ' ')"
+        continue
+    fi
+
+    # new branch on the remote, or its old tip unknown locally: cannot tell what changed, so require a tag
+    case "$remote_sha" in *[!0]*) changed=$(git diff --name-only "$remote_sha" "$local_sha" 2>/dev/null) || changed="?" ;; *) changed="?" ;; esac
+
+    if [ "$changed" = "?" ]; then
+        printf '\033[31m✖\033[0m push to main blocked: cannot compare with the remote, %s needs a release tag (vX.Y.Z)\n' "$short"
+        status=1
+    elif echo "$changed" | grep -Eq "$runtime"; then
+        printf '\033[31m✖\033[0m push to main blocked: the actions changed, but %s has no release tag (vX.Y.Z):\n' "$short"
+        echo "$changed" | grep -E "$runtime" | sed 's/^/    /'
+        echo "  run: pnpm release:patch  (or :minor / :major), then: git push"
         status=1
     else
-        printf '\033[32m✔\033[0m %s carries release tag %s\n' "$short" "$(echo $tags | tr '\n' ' ')"
+        printf '\033[32m✔\033[0m %s needs no release: the actions are unchanged\n' "$short"
     fi
 done
 exit $status
