@@ -1,32 +1,30 @@
-name: E2E
-# Runs the actions from this checkout against a real bucket. Configure as repository secrets (also the
-# non-secret values, so they are masked in the public logs): S3AT_TEST_BUCKET, S3AT_TEST_ENDPOINT,
-# S3AT_TEST_REGION, S3AT_TEST_ACCESS_KEY_ID, S3AT_TEST_SECRET_ACCESS_KEY
+name: E2E Test
+# Runs the actions from this checkout against a real bucket, one job per scenario. The download jobs run on
+# other runners than the uploads, like real workflows do.
+#
+# Configure as repository secrets (also the non-secret values, so they are masked in the public logs):
+#   S3AT_TEST_BUCKET, S3AT_TEST_ENDPOINT, S3AT_TEST_REGION, S3AT_TEST_ACCESS_KEY_ID, S3AT_TEST_SECRET_ACCESS_KEY
 # The bucket needs the lifecycle rules from the README; objects are written below "e2e/" with 1-day retention.
+#
+# Skipped in forks (no bucket, no credentials) and for Dependabot: its runs only get Dependabot secrets, and
+# its updates (dev tooling, workflow actions) do not change the actions' runtime code.
 on:
   push:
   workflow_dispatch:
 
+env:
+  AWS_ACCESS_KEY_ID: ${{ secrets.S3AT_TEST_ACCESS_KEY_ID }}
+  AWS_SECRET_ACCESS_KEY: ${{ secrets.S3AT_TEST_SECRET_ACCESS_KEY }}
+
 jobs:
-  e2e:
-    # forks have neither the bucket nor the credentials
-    if: github.repository == 'u-niq/s3-artifact-transfer'
+  upload-with-summary:
+    name: Upload with job summary
+    if: github.repository == 'u-niq/s3-artifact-transfer' && github.actor != 'dependabot[bot]'
     runs-on: self-hosted # TODO: ubuntu-latest before the repository goes public (no self-hosted runners for fork PRs)
-    env:
-      AWS_ACCESS_KEY_ID: ${{ secrets.S3AT_TEST_ACCESS_KEY_ID }}
-      AWS_SECRET_ACCESS_KEY: ${{ secrets.S3AT_TEST_SECRET_ACCESS_KEY }}
     steps:
       - uses: actions/checkout@v7
-
-      - name: Create test files
-        run: |
-          mkdir -p out/sub
-          echo "hello" > out/hello.txt
-          echo "<!doctype html><title>e2e</title><p>e2e</p>" > out/report.html
-          echo '{"ok":true}' > out/sub/data.json
-
-      - name: Upload (with summary)
-        id: upload
+      - run: test/e2e-files.sh out
+      - name: Upload artifact "e2e"
         uses: ./upload
         with:
           bucket: ${{ secrets.S3AT_TEST_BUCKET }}
@@ -39,8 +37,15 @@ jobs:
           if-no-files-found: error
           summary: true
 
-      - name: Upload (with presigned links)
-        id: upload-with-links
+  upload-with-links:
+    name: Upload with presigned links
+    if: github.repository == 'u-niq/s3-artifact-transfer' && github.actor != 'dependabot[bot]'
+    runs-on: self-hosted # TODO: ubuntu-latest before the repository goes public
+    steps:
+      - uses: actions/checkout@v7
+      - run: test/e2e-files.sh out
+      - name: Upload artifact "e2e-with-links"
+        id: upload
         uses: ./upload
         with:
           bucket: ${{ secrets.S3AT_TEST_BUCKET }}
@@ -53,11 +58,11 @@ jobs:
           if-no-files-found: error
           presign-days: 1
           summary: false
-
-      - name: Check upload outputs and presigned link
+      # In the same job: the outputs contain masked values, so they cannot be passed on as job outputs.
+      - name: Check outputs and open the presigned link
         env:
-          FILES: ${{ steps.upload-with-links.outputs.files }}
-          ARTIFACT_URI: ${{ steps.upload-with-links.outputs.artifact-uri }}
+          FILES: ${{ steps.upload.outputs.files }}
+          ARTIFACT_URI: ${{ steps.upload.outputs.artifact-uri }}
         run: |
           set -euo pipefail
           echo "artifact-uri: $ARTIFACT_URI"
@@ -67,7 +72,14 @@ jobs:
           echo "report.html: $type"
           test "$type" = "text/html; charset=utf-8"
 
-      - name: Download by name
+  download-by-name:
+    name: Download one artifact by name
+    needs: upload-with-summary
+    runs-on: self-hosted # TODO: ubuntu-latest before the repository goes public
+    steps:
+      - uses: actions/checkout@v7
+      - run: test/e2e-files.sh expected
+      - name: Download artifact "e2e"
         id: download
         uses: ./download
         with:
@@ -77,8 +89,19 @@ jobs:
           prefix: e2e/
           name: e2e
           path: back
+      - name: Compare with the uploaded files
+        env:
+          DOWNLOAD_PATH: ${{ steps.download.outputs.download-path }}
+        run: diff -r expected "$DOWNLOAD_PATH"
 
-      - name: Download all artifacts of the run
+  download-all:
+    name: Download all artifacts of the run
+    needs: [upload-with-summary, upload-with-links]
+    runs-on: self-hosted # TODO: ubuntu-latest before the repository goes public
+    steps:
+      - uses: actions/checkout@v7
+      - run: test/e2e-files.sh expected
+      - name: Download all artifacts
         uses: ./download
         with:
           bucket: ${{ secrets.S3AT_TEST_BUCKET }}
@@ -86,23 +109,25 @@ jobs:
           region: ${{ secrets.S3AT_TEST_REGION }}
           prefix: e2e/
           path: all
-
-      - name: Compare
-        env:
-          DOWNLOAD_PATH: ${{ steps.download.outputs.download-path }}
+      - name: Compare with the uploaded files
         run: |
           set -euo pipefail
-          diff -r out "$DOWNLOAD_PATH"
-          diff -r out all/e2e
-          diff -r out all/e2e-with-links
+          diff -r expected all/e2e
+          diff -r expected all/e2e-with-links
 
-      # The root action is only a Marketplace signpost and must fail with a hint to /upload and /download.
-      - name: Root action
+  # The root action is only a Marketplace signpost and must fail with a hint to /upload and /download.
+  # Its error annotation is expected and carries this job's name in the run summary.
+  root-signpost:
+    name: Root action points to upload/download (error expected)
+    if: github.repository == 'u-niq/s3-artifact-transfer' && github.actor != 'dependabot[bot]'
+    runs-on: self-hosted # TODO: ubuntu-latest before the repository goes public
+    steps:
+      - uses: actions/checkout@v7
+      - name: Use the root action (expected to fail)
         id: root
         continue-on-error: true
         uses: ./
-
-      - name: Root action failed as expected
+      - name: Check that it failed
         env:
           OUTCOME: ${{ steps.root.outcome }}
         run: test "$OUTCOME" = failure
