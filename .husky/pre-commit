@@ -1,0 +1,2 @@
+# checks run on exactly what is staged (see .lintstagedrc.yaml)
+pnpm exec lint-staged --hide-all

@@ -1,0 +1,42 @@
+# lint-staged (run by the pre-commit hook with --hide-all)
+#
+# Hides all unstaged changes and untracked files before running, restores afterwards.
+#
+# Rules:
+# - Check only, never write (no --write/--fix): lint-staged would re-stage changes.
+# - Commands of one glob run in sequence, different globs in parallel.
+# - The file list is appended: tools that take files get the staged files.
+# - Project-wide checks (without file arguments) run via `sh -c '...' --`: the
+#   appended file list ends up in the shell's $@ and is ignored. Without the
+#   wrapper it would be passed to the script.
+# - Triggers must cover all inputs of a check, not just the sources:
+#   configuration, schemas, lockfile. When in doubt, check too often.
+
+# actual checks below
+
+# Prettier: staged files. --ignore-unknown skips file types without a parser
+# (images, ...); .prettierignore still applies.
+"*":
+  - prettier --check --ignore-unknown
+
+# Prettier configuration or plugins changed (prettier-plugin-multiline-arrays
+# lives in the lockfile): every file is affected, so check everything.
+"{.prettierrc.yaml,.prettierignore,.editorconfig,package.json,pnpm-lock.yaml,pnpm-workspace.yaml}":
+  - sh -c 'prettier --check .' --
+
+# oxlint: staged sources (without type information, fast).
+"*.{js,mjs,cjs,jsx,ts,mts,cts,tsx}":
+  - oxlint --deny-warnings
+
+# oxlint configuration or dependencies changed: check everything.
+"{.oxlintrc.jsonc,package.json,pnpm-lock.yaml}":
+  - sh -c 'pnpm run lint' --
+
+# TypeScript: types depend on each other across files, so always project-wide.
+"{**/*.{ts,mts,cts},tsconfig*.json,package.json,pnpm-lock.yaml}":
+  - sh -c 'pnpm run typecheck' --
+
+# GitHub Actions: actionlint checks all workflows together (reusable workflows,
+# matrix), so always project-wide, but only when .github/ is affected.
+".github/{workflows/**,actionlint.yaml}":
+  - sh -c 'pnpm run test:actionlint' --

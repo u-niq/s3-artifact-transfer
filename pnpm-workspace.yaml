@@ -1,0 +1,3 @@
+# pnpm settings. Install scripts of dependencies only run when allowed explicitly:
+# pnpm reports them on install; list them here with true (allow) or false (deliberately not).
+allowBuilds: {}

@@ -1,0 +1,39 @@
+{
+    "$schema": "./node_modules/oxlint/configuration_schema.json",
+
+    // Prettier owns formatting; oxlint only does correctness / bug-catching.
+    // Type-aware rules (oxlint-tsgolint, TS 7 native) run via `pnpm lint:types`.
+    "plugins": ["typescript", "import", "promise", "oxc"],
+    "categories": {
+        "correctness": "error",
+        "suspicious": "warn",
+        "perf": "warn"
+    },
+    "env": {
+        "builtin": true,
+        "node": true
+    },
+    "rules": {
+        "import/no-cycle": "error",
+        "import/no-self-import": "error"
+    },
+
+    "overrides": [
+        {
+            // `node:test` cases are registered, not awaited — the runner tracks them.
+            "files": ["**/*.test.{ts,tsx}"],
+            "rules": {
+                "typescript/no-floating-promises": "off"
+            }
+        },
+        {
+            // repo tooling and config files: side-effect imports are fine
+            "files": ["scripts/**/*.{mjs,js,ts}", "*.config.{ts,mts,mjs,js}"],
+            "rules": {
+                "import/no-unassigned-import": "off"
+            }
+        }
+        // Browser-/React-Code: eigener Override mit "plugins": ["react", "react-hooks", "jsx-a11y"],
+        // "env": { "browser": true } (Vorlage: chronoo/.oxlintrc.jsonc).
+    ]
+}

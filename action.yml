@@ -1,0 +1,17 @@
+# Signpost for the GitHub Marketplace. The actual actions live in the subfolders:
+#   u-niq/s3-artifact-transfer/upload@v1
+#   u-niq/s3-artifact-transfer/download@v1
+name: S3 Artifact Transfer
+description: Upload and download workflow artifacts to your own S3-compatible bucket, with lifecycle-based retention.
+author: U-NIQ GmbH
+branding:
+  icon: upload-cloud
+  color: blue
+runs:
+  using: composite
+  steps:
+    - name: Point to /upload and /download
+      shell: bash
+      run: |
+        echo "::error::Use u-niq/s3-artifact-transfer/upload@v1 or u-niq/s3-artifact-transfer/download@v1, not the repository root. See https://github.com/u-niq/s3-artifact-transfer#readme"
+        exit 1

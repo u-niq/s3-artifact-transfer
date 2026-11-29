@@ -1,0 +1,25 @@
+# generic settings (for js, json, yaml, everything)
+trailingComma: none
+printWidth: 160
+tabWidth: 4
+useTabs: false
+semi: true
+singleQuote: false
+endOfLine: lf
+# extensionspecific setting for .properties files
+# keySeparator: "="
+# now add some overrides
+overrides:
+  - files:
+      - "*.yaml"
+      - "*.yml"
+      - "*.json"
+    options:
+      tabWidth: 2
+  # prettier 3 does not detect JSON files without an extension (they would be skipped silently)
+  - files:
+      - ".eslintrc"
+      - ".babelrc"
+    options:
+      parser: json
+      tabWidth: 2

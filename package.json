@@ -1,0 +1,60 @@
+{
+  "name": "s3-artifact-transfer",
+  "version": "0.2.2",
+  "private": true,
+  "description": "GitHub Actions to upload and download workflow artifacts to your own S3-compatible bucket",
+  "author": {
+    "name": "U-NIQ GmbH",
+    "url": "https://www.u-niq.com"
+  },
+  "homepage": "https://github.com/u-niq/s3-artifact-transfer#readme",
+  "bugs": {
+    "url": "https://github.com/u-niq/s3-artifact-transfer/issues"
+  },
+  "keywords": [
+    "github-actions",
+    "artifacts",
+    "s3",
+    "scaleway",
+    "minio",
+    "lifecycle"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/u-niq/s3-artifact-transfer.git"
+  },
+  "type": "module",
+  "packageManager": "pnpm@12.17.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "prepare": "husky",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "lint": "oxlint --deny-warnings",
+    "lint:types": "oxlint --type-aware --deny-warnings",
+    "typecheck": "tsc",
+    "test": "pnpm run format:check && pnpm run lint:types && pnpm run typecheck && pnpm run test:unit",
+    "test:actionlint": "actionlint -config-file .github/actionlint.yaml",
+    "release": "node scripts/release.mjs",
+    "release:patch": "node scripts/release.mjs patch",
+    "release:minor": "node scripts/release.mjs minor",
+    "release:major": "node scripts/release.mjs major",
+    "test:unit": "node --test \"lib/**/*.test.ts\" \"upload/**/*.test.ts\" \"download/**/*.test.ts\"",
+    "test:integration": "bash test/integration.sh"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^21.2.4",
+    "@commitlint/config-conventional": "^21.2.4",
+    "@commitlint/types": "^21.2.3",
+    "@types/node": "^26.6.6",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.6.2",
+    "oxlint": "^1.94.0",
+    "oxlint-tsgolint": "^7.0.2008",
+    "prettier": "^3.10.1",
+    "typescript": "^7.0.2"
+  }
+}

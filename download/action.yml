@@ -1,0 +1,61 @@
+name: S3 Artifact Transfer - Download
+description: Download workflow artifacts uploaded with u-niq/s3-artifact-transfer/upload from an S3-compatible bucket.
+author: U-NIQ GmbH
+branding:
+  icon: download-cloud
+  color: blue
+
+inputs:
+  name:
+    description: Artifact name. Empty = all artifacts of the run.
+    required: false
+    default: ""
+  path:
+    description: Destination directory. Empty = the workspace.
+    required: false
+    default: ""
+  merge-multiple:
+    description: Without name, put all artifacts into one directory instead of one subdirectory per artifact.
+    required: false
+    default: "false"
+  repository:
+    description: Repository (owner/name) the artifacts belong to. Empty = the current repository.
+    required: false
+    default: ""
+  run-id:
+    description: Workflow run ID. Empty = the current run. Required with another repository.
+    required: false
+    default: ""
+  run-attempt:
+    description: Use only this run attempt. Empty = the newest attempt that has the artifact (for the current run up to the current attempt).
+    required: false
+    default: ""
+  bucket:
+    description: Bucket name.
+    required: true
+  prefix:
+    description: Key prefix inside the bucket (as used for the upload).
+    required: false
+    default: ""
+  endpoint:
+    description: S3 endpoint URL. Empty = AWS.
+    required: false
+    default: ""
+  region:
+    description: Region, e.g. fr-par or eu-central-1. Empty = from the environment.
+    required: false
+    default: ""
+  path-style:
+    description: Use path-style addressing (e.g. for MinIO).
+    required: false
+    default: "false"
+
+outputs:
+  download-path:
+    description: Absolute path of the destination directory.
+  artifacts:
+    description: JSON array of the downloaded artifacts with name, attempt and number of files.
+
+runs:
+  using: node24
+  main: main.ts

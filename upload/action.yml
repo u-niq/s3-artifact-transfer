@@ -1,0 +1,75 @@
+name: S3 Artifact Transfer - Upload
+description: Upload files as a workflow artifact to an S3-compatible bucket, with lifecycle-based retention and optional presigned links.
+author: U-NIQ GmbH
+branding:
+  icon: upload-cloud
+  color: blue
+
+inputs:
+  name:
+    description: Artifact name (folder in the bucket). Must be unique per run attempt.
+    required: true
+  path:
+    description: File, directory or glob patterns, one per line. Lines starting with '!' exclude.
+    required: true
+  retention-days:
+    description: Days to keep the files (1-90), rounded up to the next retention class 1, 2, 3, 7, 14, 30, 90.
+    required: false
+    default: "90"
+  content-type:
+    description: Content-Type for all files. Empty = derived from each file's extension.
+    required: false
+    default: ""
+  if-no-files-found:
+    description: "What to do if no files match: warn, error or ignore."
+    required: false
+    default: warn
+  include-hidden-files:
+    description: Include files and directories starting with a dot.
+    required: false
+    default: "false"
+  presign-days:
+    description: Create presigned links valid for this many days (1-7). 0 = no links.
+    required: false
+    default: "0"
+  presign-access-key-id:
+    description: Optional separate (read-only) access key to sign the links with. Pass it from vars, not secrets (masked IDs break the links).
+    required: false
+    default: ""
+  presign-secret-access-key:
+    description: Secret for presign-access-key-id.
+    required: false
+    default: ""
+  summary:
+    description: "Write a table (with links) to the job summary: auto (only in private repositories and with links), true or false."
+    required: false
+    default: auto
+  bucket:
+    description: Bucket name.
+    required: true
+  prefix:
+    description: Key prefix inside the bucket.
+    required: false
+    default: ""
+  endpoint:
+    description: S3 endpoint URL. Empty = AWS.
+    required: false
+    default: ""
+  region:
+    description: Region, e.g. fr-par or eu-central-1. Empty = from the environment.
+    required: false
+    default: ""
+  path-style:
+    description: Use path-style addressing (e.g. for MinIO).
+    required: false
+    default: "false"
+
+outputs:
+  artifact-uri:
+    description: s3:// URI of the artifact folder.
+  files:
+    description: JSON array of the uploaded files with path, key, size and url (empty without presign-days).
+
+runs:
+  using: node24
+  main: main.ts
