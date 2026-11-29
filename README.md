@@ -15,8 +15,6 @@
 
 Upload and download GitHub Actions artifacts to your own S3-compatible bucket instead of GitHub's artifact storage.
 
-> **Status:** pre-1.0. Inputs and behaviour may still change until v1.
-
 ## Usage
 
 Example GitHub Workflow
