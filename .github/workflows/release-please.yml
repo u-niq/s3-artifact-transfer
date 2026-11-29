@@ -30,6 +30,7 @@ jobs:
           ref: ${{ steps.release.outputs.sha }}
 
       - name: Move the major tag to the new release
+        id: major
         if: steps.release.outputs.release_created == 'true'
         env:
           MAJOR: v${{ steps.release.outputs.major }}
@@ -39,3 +40,39 @@ jobs:
           git tag -f "$MAJOR" "$SHA"
           git push -f origin "refs/tags/$MAJOR"
           echo "$MAJOR now points to $TAG ($SHA)"
+
+      # One line on what happened, instead of digging through the release-please log.
+      - name: Job summary
+        if: always()
+        env:
+          RELEASE_CREATED: ${{ steps.release.outputs.release_created }}
+          TAG: ${{ steps.release.outputs.tag_name }}
+          RELEASE_URL: ${{ steps.release.outputs.html_url }}
+          SHA: ${{ steps.release.outputs.sha }}
+          MAJOR: v${{ steps.release.outputs.major }}
+          MAJOR_OUTCOME: ${{ steps.major.outcome }}
+          PRS_CREATED: ${{ steps.release.outputs.prs_created }}
+          PR: ${{ steps.release.outputs.pr }}
+          RELEASE_OUTCOME: ${{ steps.release.outcome }}
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          {
+            echo "### Release"
+            echo
+            if [ "$RELEASE_OUTCOME" != success ]; then
+              echo "❌ release-please failed, see the log of the step above."
+            elif [ "$RELEASE_CREATED" = true ]; then
+              echo "🚀 Released **[$TAG]($RELEASE_URL)** at \`${SHA:0:7}\`."
+              if [ "$MAJOR_OUTCOME" = success ]; then
+                echo "Major tag \`$MAJOR\` now points to it."
+              else
+                echo "❌ Moving the major tag \`$MAJOR\` failed, see the log."
+              fi
+            elif [ "$PRS_CREATED" = true ]; then
+              number="$(jq -r '.number // empty' <<<"${PR:-{\}}")"
+              title="$(jq -r '.title // empty' <<<"${PR:-{\}}")"
+              echo "📝 Release PR updated: [#$number $title]($REPO_URL/pull/$number). Merge it to release."
+            else
+              echo "No release and no change to the release PR: no \`feat\`/\`fix\` commits since the last release."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
