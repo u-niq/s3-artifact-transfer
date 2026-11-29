@@ -1,0 +1,108 @@
+name: E2E
+# Runs the actions from this checkout against a real bucket. Configure as repository secrets (also the
+# non-secret values, so they are masked in the public logs): S3AT_TEST_BUCKET, S3AT_TEST_ENDPOINT,
+# S3AT_TEST_REGION, S3AT_TEST_ACCESS_KEY_ID, S3AT_TEST_SECRET_ACCESS_KEY
+# The bucket needs the lifecycle rules from the README; objects are written below "e2e/" with 1-day retention.
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  e2e:
+    # forks have neither the bucket nor the credentials
+    if: github.repository == 'u-niq/s3-artifact-transfer'
+    runs-on: self-hosted # TODO: ubuntu-latest before the repository goes public (no self-hosted runners for fork PRs)
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.S3AT_TEST_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.S3AT_TEST_SECRET_ACCESS_KEY }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Create test files
+        run: |
+          mkdir -p out/sub
+          echo "hello" > out/hello.txt
+          echo "<!doctype html><title>e2e</title><p>e2e</p>" > out/report.html
+          echo '{"ok":true}' > out/sub/data.json
+
+      - name: Upload (with summary)
+        id: upload
+        uses: ./upload
+        with:
+          bucket: ${{ secrets.S3AT_TEST_BUCKET }}
+          endpoint: ${{ secrets.S3AT_TEST_ENDPOINT }}
+          region: ${{ secrets.S3AT_TEST_REGION }}
+          prefix: e2e/
+          name: e2e
+          path: out
+          retention-days: 1
+          if-no-files-found: error
+          summary: true
+
+      - name: Upload (with presigned links)
+        id: upload-with-links
+        uses: ./upload
+        with:
+          bucket: ${{ secrets.S3AT_TEST_BUCKET }}
+          endpoint: ${{ secrets.S3AT_TEST_ENDPOINT }}
+          region: ${{ secrets.S3AT_TEST_REGION }}
+          prefix: e2e/
+          name: e2e-with-links
+          path: out
+          retention-days: 1
+          if-no-files-found: error
+          presign-days: 1
+          summary: false
+
+      - name: Check upload outputs and presigned link
+        env:
+          FILES: ${{ steps.upload-with-links.outputs.files }}
+          ARTIFACT_URI: ${{ steps.upload-with-links.outputs.artifact-uri }}
+        run: |
+          set -euo pipefail
+          echo "artifact-uri: $ARTIFACT_URI"
+          test "$(jq length <<<"$FILES")" -eq 3
+          url="$(jq -r '.[] | select(.path == "report.html") | .url' <<<"$FILES")"
+          type="$(curl -fsS -o /dev/null -w '%{content_type}' "$url")"
+          echo "report.html: $type"
+          test "$type" = "text/html; charset=utf-8"
+
+      - name: Download by name
+        id: download
+        uses: ./download
+        with:
+          bucket: ${{ secrets.S3AT_TEST_BUCKET }}
+          endpoint: ${{ secrets.S3AT_TEST_ENDPOINT }}
+          region: ${{ secrets.S3AT_TEST_REGION }}
+          prefix: e2e/
+          name: e2e
+          path: back
+
+      - name: Download all artifacts of the run
+        uses: ./download
+        with:
+          bucket: ${{ secrets.S3AT_TEST_BUCKET }}
+          endpoint: ${{ secrets.S3AT_TEST_ENDPOINT }}
+          region: ${{ secrets.S3AT_TEST_REGION }}
+          prefix: e2e/
+          path: all
+
+      - name: Compare
+        env:
+          DOWNLOAD_PATH: ${{ steps.download.outputs.download-path }}
+        run: |
+          set -euo pipefail
+          diff -r out "$DOWNLOAD_PATH"
+          diff -r out all/e2e
+          diff -r out all/e2e-with-links
+
+      # The root action is only a Marketplace signpost and must fail with a hint to /upload and /download.
+      - name: Root action
+        id: root
+        continue-on-error: true
+        uses: ./
+
+      - name: Root action failed as expected
+        env:
+          OUTCOME: ${{ steps.root.outcome }}
+        run: test "$OUTCOME" = failure

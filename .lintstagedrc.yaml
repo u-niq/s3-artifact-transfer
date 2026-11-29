@@ -37,6 +37,7 @@
   - sh -c 'pnpm run typecheck' --
 
 # GitHub Actions: actionlint checks all workflows together (reusable workflows,
-# matrix), so always project-wide, but only when .github/ is affected.
-".github/{workflows/**,actionlint.yaml}":
+# matrix), so always project-wide. The action definitions (action.yml) are only
+# checked through the workflows that use them (e2e.yml), so they trigger it too.
+"{.github/workflows/**,.github/actionlint.yaml,action.yml,*/action.yml}":
   - sh -c 'pnpm run test:actionlint' --

@@ -336,6 +336,11 @@ it afterwards:
 S3AT_TEST_BUCKET=<bucket> S3AT_TEST_ENDPOINT=<endpoint> S3AT_TEST_REGION=<region> pnpm test:integration
 ```
 
+The workflow `.github/workflows/e2e.yml` runs both actions from the checkout against a real bucket on every push
+(repository secrets `S3AT_TEST_BUCKET`, `S3AT_TEST_ENDPOINT`, `S3AT_TEST_REGION`, `S3AT_TEST_ACCESS_KEY_ID` and
+`S3AT_TEST_SECRET_ACCESS_KEY`; all of them secrets, so the values are masked in the public logs). It also lets
+actionlint check the `action.yml` definitions, which it only sees through a workflow that uses them.
+
 Commits follow [Conventional Commits](https://www.conventionalcommits.org/); releases are cut with
 `pnpm release:patch|minor|major`.
 
