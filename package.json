@@ -38,10 +38,6 @@
     "typecheck": "tsc",
     "test": "pnpm run format:check && pnpm run lint:types && pnpm run typecheck && pnpm run test:unit",
     "test:actionlint": "actionlint -config-file .github/actionlint.yaml",
-    "release": "node scripts/release.mjs",
-    "release:patch": "node scripts/release.mjs patch",
-    "release:minor": "node scripts/release.mjs minor",
-    "release:major": "node scripts/release.mjs major",
     "test:unit": "node --test \"test/**/*.test.ts\"",
     "test:integration": "bash test/integration.sh"
   },

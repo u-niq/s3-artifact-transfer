@@ -1,0 +1,23 @@
+name: Release
+# release-please keeps a release PR ("chore(release): vX.Y.Z") up to date with the version bump and CHANGELOG
+# entries derived from the conventional commits merged to main (fix → patch, feat → minor; pre-1.0 a breaking
+# change → minor). Merging that PR creates the tag and the GitHub release. ci/docs/test/chore commits do not
+# cause a release. Configuration: release-please-config.json, current version: .release-please-manifest.json.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  release-please:
+    name: Update release PR or publish release
+    if: github.repository == 'u-niq/s3-artifact-transfer'
+    runs-on: self-hosted # TODO: ubuntu-latest before the repository goes public
+    steps:
+      - uses: googleapis/release-please-action@v5
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json

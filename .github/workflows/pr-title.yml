@@ -1,0 +1,25 @@
+name: PR title
+# Pull requests are squash-merged, so their title becomes the commit message on main, which release-please reads.
+# Check it with the same commitlint rules as local commits (commitlint.config.ts); local hooks do not run on GitHub.
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  contents: read
+
+jobs:
+  commitlint:
+    name: Conventional commit title
+    runs-on: self-hosted # TODO: ubuntu-latest before the repository goes public (no self-hosted runners for fork PRs)
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - name: Check the title
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: printf '%s\n' "$TITLE" | pnpm exec commitlint --verbose

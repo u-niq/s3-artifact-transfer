@@ -364,8 +364,10 @@ The workflow `.github/workflows/e2e.yml` runs both actions from the checkout aga
 `S3AT_TEST_SECRET_ACCESS_KEY`; all of them secrets, so the values are masked in the public logs). It also lets
 actionlint check the `action.yml` definitions, which it only sees through a workflow that uses them.
 
-Commits follow [Conventional Commits](https://www.conventionalcommits.org/); releases are cut with
-`pnpm release:patch|minor|major`.
+Commits follow [Conventional Commits](https://www.conventionalcommits.org/). Pull requests are squash-merged, so
+their title must be a conventional commit too (checked by `.github/workflows/pr-title.yml`). Releases are made by
+[release-please](https://github.com/googleapis/release-please): after every merge to `main` it updates a release PR
+with the next version and the CHANGELOG (`fix` → patch, `feat` → minor); merging that PR tags the release.
 
 ---
 

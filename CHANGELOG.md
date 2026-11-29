@@ -1,6 +1,6 @@
 # Changelog
 
-Versioning: `scripts/release.mjs`.
+Versioning: [release-please](https://github.com/googleapis/release-please) (release PR on `main`).
 
 ## v0.2.4 — 2026-11-29
 
