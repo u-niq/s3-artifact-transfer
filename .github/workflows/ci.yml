@@ -1,10 +1,12 @@
 name: CI
 on:
-  # branches only: a release push (git push --follow-tags) would otherwise run twice, once for the tag
+  # main and pull requests (also from forks); not other branches, so a PR branch is not checked twice
   push:
-    branches: ["**"]
+    branches: [main]
+  pull_request:
 jobs:
   test:
+    name: Lint, types and unit tests
     runs-on: self-hosted # TODO: ubuntu-latest before the repository goes public (no self-hosted runners for fork PRs)
     steps:
       - uses: actions/checkout@v7
