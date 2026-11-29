@@ -1,6 +1,6 @@
 {
   "name": "s3-artifact-transfer",
-  "version": "0.2.4",
+  "version": "0.3.0",
   "private": true,
   "description": "GitHub Actions to upload and download workflow artifacts to your own S3-compatible bucket",
   "author": {
