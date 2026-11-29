@@ -9,7 +9,9 @@ name: E2E Test
 # Skipped in forks (no bucket, no credentials) and for Dependabot: its runs only get Dependabot secrets, and
 # its updates (dev tooling, workflow actions) do not change the actions' runtime code.
 on:
+  # branches only: a release push (git push --follow-tags) would otherwise run twice, once for the tag
   push:
+    branches: ["**"]
   workflow_dispatch:
 
 env:
