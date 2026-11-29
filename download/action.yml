@@ -3,7 +3,7 @@ description: Download workflow artifacts uploaded with u-niq/s3-artifact-transfe
 author: U-NIQ GmbH
 branding:
   icon: download-cloud
-  color: blue
+  color: orange
 
 inputs:
   name:

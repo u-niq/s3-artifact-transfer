@@ -3,7 +3,7 @@ description: Upload files as a workflow artifact to an S3-compatible bucket, wit
 author: U-NIQ GmbH
 branding:
   icon: upload-cloud
-  color: blue
+  color: orange
 
 inputs:
   name:

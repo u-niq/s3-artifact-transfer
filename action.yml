@@ -6,7 +6,7 @@ description: Upload and download workflow artifacts to your own S3-compatible bu
 author: U-NIQ GmbH
 branding:
   icon: upload-cloud
-  color: blue
+  color: orange
 runs:
   using: composite
   steps:
