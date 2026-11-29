@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { commonDir, matchesPathOrParent, parsePatterns, resolveFiles } from "../lib/glob.ts";
+import { commonDir, matchesPathOrParent, parsePatterns, relativeTo, resolveFiles, toPosix } from "../lib/glob.ts";
 
 test("globs: * and ? stay within a segment, ** spans segments, classes, braces", () => {
     assert.ok(matchesPathOrParent("a.txt", "*.txt", false));
@@ -32,6 +32,19 @@ test("globs: hidden entries only with dot", () => {
 test("commonDir", () => {
     assert.equal(commonDir("/a/b/c", "/a/b/d"), "/a/b");
     assert.equal(commonDir("/a", "/b"), "/");
+    assert.equal(commonDir("/", "/a"), "/");
+    assert.equal(commonDir("C:/a/b", "C:/a/c"), "C:/a");
+    assert.equal(commonDir("C:/a", "C:/b"), "C:/");
+    assert.equal(commonDir("C:/a", "D:/a"), undefined);
+});
+
+test("Windows paths: toPosix and relativeTo", () => {
+    assert.equal(toPosix("C:\\work\\out\\a.txt", "\\"), "C:/work/out/a.txt");
+    assert.equal(toPosix("dir/a\\b.txt", "/"), "dir/a\\b.txt"); // a backslash is part of the name on POSIX
+    assert.equal(relativeTo("C:/work/out/a.txt", "C:/work"), "out/a.txt");
+    assert.equal(relativeTo("C:/a.txt", "C:/"), "a.txt");
+    assert.equal(relativeTo("/a.txt", "/"), "a.txt");
+    assert.equal(relativeTo("C:/workx/a.txt", "C:/work"), undefined);
 });
 
 test("parsePatterns: comments, blanks, excludes", () => {

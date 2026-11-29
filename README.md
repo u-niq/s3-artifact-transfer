@@ -70,8 +70,8 @@ Credentials come from the environment only (`AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCE
 `aws-actions/configure-aws-credentials`). The runner needs **AWS CLI v2 ≥ 2.13** (preinstalled on GitHub-hosted
 runners; self-hosted runners must bring it: [installation](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html)).
 Both actions are JavaScript actions on `node24` (no build, no dependencies; only the S3 calls go to the AWS CLI), so
-self-hosted runners need a runner version that supports `node24`. Linux runners are explicitly supported. macOS
-runners should work as well, but are not tested. Windows runners are not supported.
+self-hosted runners need a runner version that supports `node24`. Linux, macOS and Windows runners are
+supported; the end-to-end tests run on all three.
 
 Files are stored one by one (no zip) at `<prefix><owner>/<repo>/<run-id>/<run-attempt>/<name>/<path>`.
 

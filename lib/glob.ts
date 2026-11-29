@@ -6,9 +6,13 @@
 // - Hidden files and directories (dot) below the pattern's root are skipped unless includeHidden is set.
 // - The artifact's base directory is the common directory of the roots of all patterns that matched,
 //   where a root is the literal part before the first glob segment.
+//
+// All paths here are POSIX style, on Windows too ("C:/dir/file"): paths from Node are converted with toPosix.
+// Node and the AWS CLI accept '/' on Windows, so they are never converted back.
 
 import { existsSync, readdirSync, realpathSync, statSync } from "node:fs";
-import { basename, dirname, isAbsolute, matchesGlob, resolve, sep } from "node:path";
+import { basename, dirname, posix, resolve, sep } from "node:path";
+import { fail } from "./common.ts";
 
 export interface SplitPattern {
     /** Resolved (real) absolute directory before the first glob segment. */
@@ -19,12 +23,15 @@ export interface SplitPattern {
 
 const hasGlob = (segment: string) => /[*?[{]/.test(segment);
 
+/** Path from Node in POSIX style. Backslashes are separators only on Windows; elsewhere they are kept. */
+export const toPosix = (p: string, separator: string = sep): string => (separator === "\\" ? p.replaceAll("\\", "/") : p);
+
 /**
  * Split a pattern into its resolved literal root directory and the remaining glob.
  * A literal file becomes root=<its dir>, rest=<its name>. Undefined if the root does not exist.
  */
 export function splitPattern(pattern: string, cwd: string): SplitPattern | undefined {
-    const p = pattern.replaceAll(sep, "/");
+    const p = toPosix(pattern);
     const literal: string[] = [];
     const glob: string[] = [];
     for (const seg of p.split("/")) {
@@ -32,14 +39,15 @@ export function splitPattern(pattern: string, cwd: string): SplitPattern | undef
         if (glob.length > 0 || hasGlob(seg)) glob.push(seg);
         else literal.push(seg);
     }
-    let lit = resolve(cwd, (isAbsolute(p) ? "/" : "") + literal.join("/"));
+    // "/x" keeps its leading slash; "C:/x" stays absolute through its drive segment
+    let lit = resolve(cwd, (p.startsWith("/") ? "/" : "") + literal.join("/"));
     let rest = glob.join("/");
     if (rest === "" && existsSync(lit) && statSync(lit).isFile()) {
         rest = basename(lit);
         lit = dirname(lit);
     }
     if (!existsSync(lit) || !statSync(lit).isDirectory()) return undefined;
-    return { root: realpathSync(lit), rest };
+    return { root: toPosix(realpathSync(lit)), rest };
 }
 
 // matchesGlob never lets a wildcard match a leading dot. To match hidden entries, the leading dots
@@ -53,33 +61,36 @@ export function matchesPathOrParent(rel: string, glob: string, dot: boolean): bo
     const g = dot ? undot(glob) : glob;
     let p = dot ? undot(rel) : rel;
     for (;;) {
-        if (matchesGlob(p, g)) return true;
+        if (posix.matchesGlob(p, g)) return true;
         const i = p.lastIndexOf("/");
         if (i < 0) return false;
         p = p.slice(0, i);
     }
 }
 
-/** Path of file relative to dir, or undefined if it is not below dir. */
-function relativeTo(file: string, dir: string): string | undefined {
-    if (dir === "/") return file.slice(1);
-    return file.startsWith(`${dir}/`) ? file.slice(dir.length + 1) : undefined;
+/** Path of file relative to dir, or undefined if it is not below dir. A root dir ends with "/" ("/", "C:/"). */
+export function relativeTo(file: string, dir: string): string | undefined {
+    const prefix = dir.endsWith("/") ? dir : `${dir}/`;
+    return file.startsWith(prefix) ? file.slice(prefix.length) : undefined;
 }
 
-/** Longest common directory of two absolute directories. */
-export function commonDir(a: string, b: string): string {
-    const sa = a.split("/");
-    const sb = b.split("/");
+/** Longest common directory of two absolute directories, undefined if there is none (different Windows drives). */
+export function commonDir(a: string, b: string): string | undefined {
+    const sa = a.split("/").filter(Boolean);
+    const sb = b.split("/").filter(Boolean);
     const out: string[] = [];
     for (let i = 0; i < Math.min(sa.length, sb.length) && sa[i] === sb[i]; i++) out.push(sa[i] ?? "");
-    return out.join("/") || "/";
+    if (a.startsWith("/")) return `/${out.join("/")}`; // POSIX: at least the root "/"
+    if (out.length === 0) return undefined;
+    return out.length === 1 ? `${out[0]}/` : out.join("/"); // Windows: drive root "C:/" or "C:/dir"
 }
 
 /** Regular files below a directory (symlinks to files count, symlinked directories are not followed). */
 function walk(root: string): string[] {
     const files: string[] = [];
     for (const e of readdirSync(root, { recursive: true, withFileTypes: true })) {
-        const full = `${e.parentPath === "/" ? "" : e.parentPath}/${e.name}`;
+        const parent = toPosix(e.parentPath);
+        const full = parent.endsWith("/") ? parent + e.name : `${parent}/${e.name}`;
         if (e.isFile()) files.push(full);
         else if (e.isSymbolicLink()) {
             try {
@@ -133,7 +144,10 @@ export function resolveFiles(includes: string[], excludes: string[], cwd: string
             matched.add(file);
             found = true;
         }
-        if (found) base = base === undefined ? split.root : commonDir(base, split.root);
+        if (!found) continue;
+        const common = base === undefined ? split.root : commonDir(base, split.root);
+        if (common === undefined) fail(`The path patterns are on different drives; one artifact needs a common directory: ${pattern}`);
+        base = common;
     }
-    return { files: [...matched].sort(), base: base ?? cwd };
+    return { files: [...matched].sort(), base: base ?? toPosix(cwd) };
 }
