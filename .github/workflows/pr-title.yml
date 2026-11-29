@@ -11,7 +11,7 @@ permissions:
 jobs:
   commitlint:
     name: Conventional commit title
-    runs-on: self-hosted # TODO: ubuntu-latest before the repository goes public (no self-hosted runners for fork PRs)
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

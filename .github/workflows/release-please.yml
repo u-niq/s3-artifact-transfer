@@ -15,7 +15,7 @@ jobs:
   release-please:
     name: Update release PR or publish release
     if: github.repository == 'u-niq/s3-artifact-transfer'
-    runs-on: self-hosted # TODO: ubuntu-latest before the repository goes public
+    runs-on: ubuntu-latest
     steps:
       - uses: googleapis/release-please-action@v5
         with:

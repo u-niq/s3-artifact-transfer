@@ -1,4 +1,4 @@
 # actionlint.yaml
+# all workflows run on GitHub-hosted runners; list labels of self-hosted runners here if that changes
 self-hosted-runner:
-  labels:
-    - self-hosted
+  labels: []

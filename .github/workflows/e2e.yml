@@ -22,7 +22,7 @@ jobs:
   upload-with-summary:
     name: Upload with job summary
     if: github.repository == 'u-niq/s3-artifact-transfer' && github.actor != 'dependabot[bot]'
-    runs-on: self-hosted # TODO: ubuntu-latest before the repository goes public (no self-hosted runners for fork PRs)
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - run: test/e2e-files.sh out
@@ -42,7 +42,7 @@ jobs:
   upload-with-links:
     name: Upload with presigned links
     if: github.repository == 'u-niq/s3-artifact-transfer' && github.actor != 'dependabot[bot]'
-    runs-on: self-hosted # TODO: ubuntu-latest before the repository goes public
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - run: test/e2e-files.sh out
@@ -77,7 +77,7 @@ jobs:
   download-by-name:
     name: Download one artifact by name
     needs: upload-with-summary
-    runs-on: self-hosted # TODO: ubuntu-latest before the repository goes public
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - run: test/e2e-files.sh expected
@@ -99,7 +99,7 @@ jobs:
   download-all:
     name: Download all artifacts of the run
     needs: [upload-with-summary, upload-with-links]
-    runs-on: self-hosted # TODO: ubuntu-latest before the repository goes public
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - run: test/e2e-files.sh expected
@@ -122,7 +122,7 @@ jobs:
   root-signpost:
     name: Root action points to upload/download (error expected)
     if: github.repository == 'u-niq/s3-artifact-transfer' && github.actor != 'dependabot[bot]'
-    runs-on: self-hosted # TODO: ubuntu-latest before the repository goes public
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - name: Use the root action (expected to fail)
