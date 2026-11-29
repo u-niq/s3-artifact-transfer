@@ -5,7 +5,7 @@ name: E2E Test
 #
 # Configure as repository secrets (also the non-secret values, so they are masked in the public logs):
 #   S3AT_TEST_BUCKET, S3AT_TEST_ENDPOINT, S3AT_TEST_REGION, S3AT_TEST_ACCESS_KEY_ID, S3AT_TEST_SECRET_ACCESS_KEY
-# The bucket needs the lifecycle rules from the README; objects are written below "e2e/" with 1-day retention.
+# The bucket needs the lifecycle rules from docs/bucket-setup.md; objects are written below "e2e/" with 1-day retention.
 #
 # Skipped in forks (no bucket, no credentials) and for Dependabot: its runs only get Dependabot secrets, and
 # its updates (dev tooling, workflow actions) do not change the actions' runtime code.
