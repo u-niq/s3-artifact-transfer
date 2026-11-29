@@ -1,7 +1,7 @@
 name: Release
 # release-please keeps a release PR ("chore(release): vX.Y.Z") up to date with the version bump and CHANGELOG
-# entries derived from the conventional commits merged to main (fix → patch, feat → minor; pre-1.0 a breaking
-# change → minor). Merging that PR creates the tag and the GitHub release. ci/docs/test/chore commits do not
+# entries derived from the conventional commits merged to main (fix → patch, feat → minor, breaking
+# change → major). Merging that PR creates the tag and the GitHub release. ci/docs/test/chore commits do not
 # cause a release. Configuration: release-please-config.json, current version: .release-please-manifest.json.
 # After a release, the major tag (v1, v2, …) is moved to it, so `uses: …@v1` always gets the latest v1.x.y.
 on:
