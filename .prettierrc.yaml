@@ -14,6 +14,7 @@ overrides:
       - "*.yaml"
       - "*.yml"
       - "*.json"
+      - "*.md"
     options:
       tabWidth: 2
   # prettier 3 does not detect JSON files without an extension (they would be skipped silently)

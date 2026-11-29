@@ -1,4 +1,24 @@
-# S3 Artifact Transfer
+# S3 Artifact Transfer (GitHub Action) <!-- omit from toc -->
+
+## Contents <!-- omit from toc -->
+
+- [Summary](#summary)
+- [Usage](#usage)
+  - [Common inputs](#common-inputs)
+  - [`upload`](#upload)
+  - [`download`](#download)
+- [Bucket setup](#bucket-setup)
+  - [Requirements at a glance](#requirements-at-a-glance)
+  - [Retention classes](#retention-classes)
+  - [Lifecycle configuration](#lifecycle-configuration)
+  - [Permissions](#permissions)
+  - [Presigned links](#presigned-links)
+  - [Provider: Scaleway](#provider-scaleway)
+  - [Provider: AWS](#provider-aws)
+  - [Other providers](#other-providers)
+- [Development](#development)
+
+## Summary
 
 Upload and download GitHub Actions artifacts to your own S3-compatible bucket instead of GitHub's artifact storage.
 
@@ -6,41 +26,44 @@ Upload and download GitHub Actions artifacts to your own S3-compatible bucket in
 
 ## Usage
 
+Example GitHub Workflow
+
 ```yaml
 jobs:
-    build:
-        runs-on: ubuntu-latest
-        env:
-            AWS_ACCESS_KEY_ID: ${{ vars.ARTIFACTS_ACCESS_KEY_ID }}
-            AWS_SECRET_ACCESS_KEY: ${{ secrets.ARTIFACTS_SECRET_ACCESS_KEY }}
-        steps:
-            - run: ./build.sh
-            - uses: u-niq/s3-artifact-transfer/upload@v1
-              with:
-                  bucket: my-artifacts
-                  endpoint: https://s3.fr-par.scw.cloud
-                  region: fr-par
-                  name: report
-                  path: |
-                      reports/**
-                      !reports/**/*.tmp
-                  retention-days: 7
-                  presign-days: 7
+  build:
+    runs-on: ubuntu-latest # or self-hosted
+    env:
+      AWS_ACCESS_KEY_ID: ${{ vars.ARTIFACTS_ACCESS_KEY_ID }} # provide in your repo
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.ARTIFACTS_SECRET_ACCESS_KEY }} # provide in your repo
+    steps:
+      - run: ./build.sh
+      - uses: u-niq/s3-artifact-transfer/upload@v1
+        with:
+          bucket: my-artifacts-bucket
+          endpoint: https://s3.fr-par.scw.cloud
+          region: fr-par
+          name: report
+          path: |
+            reports/**
+            !reports/**/*.tmp
+          retention-days: 7
+          presign-days: 7
 
-    check:
-        needs: build
-        runs-on: ubuntu-latest
-        env:
-            AWS_ACCESS_KEY_ID: ${{ vars.ARTIFACTS_ACCESS_KEY_ID }}
-            AWS_SECRET_ACCESS_KEY: ${{ secrets.ARTIFACTS_SECRET_ACCESS_KEY }}
-        steps:
-            - uses: u-niq/s3-artifact-transfer/download@v1
-              with:
-                  bucket: my-artifacts
-                  endpoint: https://s3.fr-par.scw.cloud
-                  region: fr-par
-                  name: report
-                  path: report
+  check:
+    needs: build
+    runs-on: ubuntu-latest # or self-hosted
+    env:
+      AWS_ACCESS_KEY_ID: ${{ vars.ARTIFACTS_ACCESS_KEY_ID }} # provide in your repo
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.ARTIFACTS_SECRET_ACCESS_KEY }} # provide in your repo
+    steps:
+      - uses: u-niq/s3-artifact-transfer/download@v1
+        with:
+          bucket: my-artifacts-bucket
+          endpoint: https://s3.fr-par.scw.cloud
+          region: fr-par
+          name: report
+          path: report
+      - run: ./check-reports.sh
 ```
 
 Credentials come from the environment only (`AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY`, or
@@ -72,7 +95,7 @@ Files are stored one by one (no zip) at `<prefix><owner>/<repo>/<run-id>/<run-at
 | `if-no-files-found`                                   | `warn`  | `warn`, `error` or `ignore`                                                                         |
 | `include-hidden-files`                                | `false` | Include files and directories starting with a dot                                                   |
 | `presign-days`                                        | `0`     | Create [presigned links](#presigned-links) valid for 1–7 days; 0 = none                             |
-| `presign-access-key-id` / `presign-secret-access-key` | `""`    | Separate key to sign the links with                                                                 |
+| `presign-access-key-id` / `presign-secret-access-key` | `""`    | Separate key to sign the presigned links                                                            |
 | `summary`                                             | `auto`  | Job summary table with links: `auto` (only in private repositories, with links), `true`, `false`    |
 
 Paths inside the artifact are relative to the common directory of all patterns, as with `actions/upload-artifact`.
@@ -138,16 +161,16 @@ cannot check this (they have no bucket-level permissions), so verify the configu
 
 ```json
 {
-    "Rules": [
-        { "ID": "retention-1d", "Status": "Enabled", "Filter": { "Tag": { "Key": "s3-artifact-retention", "Value": "1d" } }, "Expiration": { "Days": 1 } },
-        { "ID": "retention-2d", "Status": "Enabled", "Filter": { "Tag": { "Key": "s3-artifact-retention", "Value": "2d" } }, "Expiration": { "Days": 2 } },
-        { "ID": "retention-3d", "Status": "Enabled", "Filter": { "Tag": { "Key": "s3-artifact-retention", "Value": "3d" } }, "Expiration": { "Days": 3 } },
-        { "ID": "retention-7d", "Status": "Enabled", "Filter": { "Tag": { "Key": "s3-artifact-retention", "Value": "7d" } }, "Expiration": { "Days": 7 } },
-        { "ID": "retention-14d", "Status": "Enabled", "Filter": { "Tag": { "Key": "s3-artifact-retention", "Value": "14d" } }, "Expiration": { "Days": 14 } },
-        { "ID": "retention-30d", "Status": "Enabled", "Filter": { "Tag": { "Key": "s3-artifact-retention", "Value": "30d" } }, "Expiration": { "Days": 30 } },
-        { "ID": "retention-default-90d", "Status": "Enabled", "Filter": { "Prefix": "" }, "Expiration": { "Days": 90 } },
-        { "ID": "abort-incomplete-multipart", "Status": "Enabled", "Filter": { "Prefix": "" }, "AbortIncompleteMultipartUpload": { "DaysAfterInitiation": 1 } }
-    ]
+  "Rules": [
+    { "ID": "retention-1d", "Status": "Enabled", "Filter": { "Tag": { "Key": "s3-artifact-retention", "Value": "1d" } }, "Expiration": { "Days": 1 } },
+    { "ID": "retention-2d", "Status": "Enabled", "Filter": { "Tag": { "Key": "s3-artifact-retention", "Value": "2d" } }, "Expiration": { "Days": 2 } },
+    { "ID": "retention-3d", "Status": "Enabled", "Filter": { "Tag": { "Key": "s3-artifact-retention", "Value": "3d" } }, "Expiration": { "Days": 3 } },
+    { "ID": "retention-7d", "Status": "Enabled", "Filter": { "Tag": { "Key": "s3-artifact-retention", "Value": "7d" } }, "Expiration": { "Days": 7 } },
+    { "ID": "retention-14d", "Status": "Enabled", "Filter": { "Tag": { "Key": "s3-artifact-retention", "Value": "14d" } }, "Expiration": { "Days": 14 } },
+    { "ID": "retention-30d", "Status": "Enabled", "Filter": { "Tag": { "Key": "s3-artifact-retention", "Value": "30d" } }, "Expiration": { "Days": 30 } },
+    { "ID": "retention-default-90d", "Status": "Enabled", "Filter": { "Prefix": "" }, "Expiration": { "Days": 90 } },
+    { "ID": "abort-incomplete-multipart", "Status": "Enabled", "Filter": { "Prefix": "" }, "AbortIncompleteMultipartUpload": { "DaysAfterInitiation": 1 } }
+  ]
 }
 ```
 
@@ -188,14 +211,14 @@ keep working.
 Limits to keep in mind when using `presign-days`:
 
 - **Only self-contained HTML files work.** Relative references in a page (images, CSS, other pages) are loaded by the
-  browser without a signature and get `403` from the private bucket. Single-file reports such as Lighthouse's are fine.
+  browser without a signature and get `403` from the private bucket. Single-file reports are fine.
 - **At most 7 days** (SigV4 limit). The AWS CLI happily creates longer links, and the provider only rejects them when
   they are opened (`400 AuthorizationQueryParametersError`), so the action refuses values above 7 up front.
 - **Never longer than the signing credentials live.** A link dies when the key that signed it expires, is disabled or
   deleted, or, with temporary credentials (OIDC), when the session ends. A 7-day link signed with a key that expires in
   3 days is valid for 3 days.
 - **The access key ID must not be a GitHub secret.** Otherwise GitHub masks it inside the links with asterisks
-  (`***`) and the links break. Use `vars.` for the key ID (see [Usage](#usage)).
+  (`***`) and the links break. Use `vars.XXX` for the key ID (see [Usage](#usage)).
 
 ### Provider: Scaleway
 
@@ -211,28 +234,28 @@ behind by a few days, so objects may stay longer than their retention class, nev
   project, so a dedicated project limits the keys to this bucket without needing a bucket policy.
 - **IAM:** one IAM application per key, each with a policy scoped to that project:
 
-    | Application                       | Permission sets                                         |
-    | --------------------------------- | ------------------------------------------------------- |
-    | `gh-artifacts-writer`             | `ObjectStorageObjectsRead`, `ObjectStorageObjectsWrite` |
-    | `gh-artifacts-reader` (optional)  | `ObjectStorageObjectsRead`                              |
-    | `gh-artifacts-presign` (optional) | `ObjectStorageObjectsRead`                              |
+  | Application                       | Permission sets                                         |
+  | --------------------------------- | ------------------------------------------------------- |
+  | `gh-artifacts-writer`             | `ObjectStorageObjectsRead`, `ObjectStorageObjectsWrite` |
+  | `gh-artifacts-reader` (optional)  | `ObjectStorageObjectsRead`                              |
+  | `gh-artifacts-presign` (optional) | `ObjectStorageObjectsRead`                              |
 
-    According to Scaleway's documentation, `ObjectStorageObjectsRead` covers `GetObject`, `HeadObject` and
-    `ListObjectsV2`, and `ObjectStorageObjectsWrite` covers objects and their tags. Neither includes deleting objects or
-    changing bucket settings. **Not yet verified** with a key that has only these sets; if listing fails, add
-    `ObjectStorageBucketsRead` (read-only, harmless) to the writer and reader. New permissions can take a few minutes to
-    apply.
+  According to Scaleway's documentation, `ObjectStorageObjectsRead` covers `GetObject`, `HeadObject` and
+  `ListObjectsV2`, and `ObjectStorageObjectsWrite` covers objects and their tags. Neither includes deleting objects or
+  changing bucket settings. **Not yet verified** with a key that has only these sets; if listing fails, add
+  `ObjectStorageBucketsRead` (read-only, harmless) to the writer and reader. New permissions can take a few minutes to
+  apply.
 
 - **API keys:** the key's **preferred project must be the bucket's project**; Scaleway's S3 API resolves buckets in
   that project only. The preferred project alone grants nothing, the IAM policy above is still needed. Symptom of a
   wrong preferred project is a misleading error, not `AccessDenied`:
 
-    ```text
-    An error occurred (MethodNotAllowed) when calling the GetBucketPolicy operation:
-    The specified method is not allowed against this resource.
-    ```
+  ```text
+  An error occurred (MethodNotAllowed) when calling the GetBucketPolicy operation:
+  The specified method is not allowed against this resource.
+  ```
 
-    (Some calls, e.g. `get-bucket-lifecycle-configuration`, still work with such a key.)
+  (Some calls, e.g. `get-bucket-lifecycle-configuration`, still work with such a key.)
 
 - **Key expiration:** organizations can enforce an expiry date on API keys. When the writer key expires, all uploads
   using it fail at once; when the presign key expires, all links signed with it stop working. Rotate keys before
@@ -290,22 +313,22 @@ After `apply`, check the result with `get-bucket-lifecycle-configuration` (above
 
 - Block public access:
 
-    ```bash
-    aws s3api put-public-access-block --bucket <bucket> --public-access-block-configuration BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
-    ```
+  ```bash
+  aws s3api put-public-access-block --bucket <bucket> --public-access-block-configuration BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
+  ```
 
 - Lifecycle: `lifecycle.json` above, unchanged.
 - IAM policy for the writer (reader: drop the two `Put` actions; presign: only `s3:GetObject`):
 
-    ```json
-    {
-        "Version": "2012-10-17",
-        "Statement": [
-            { "Effect": "Allow", "Action": ["s3:ListBucket"], "Resource": "arn:aws:s3:::<bucket>" },
-            { "Effect": "Allow", "Action": ["s3:PutObject", "s3:PutObjectTagging", "s3:GetObject"], "Resource": "arn:aws:s3:::<bucket>/*" }
-        ]
-    }
-    ```
+  ```json
+  {
+    "Version": "2012-10-17",
+    "Statement": [
+      { "Effect": "Allow", "Action": ["s3:ListBucket"], "Resource": "arn:aws:s3:::<bucket>" },
+      { "Effect": "Allow", "Action": ["s3:PutObject", "s3:PutObjectTagging", "s3:GetObject"], "Resource": "arn:aws:s3:::<bucket>/*" }
+    ]
+  }
+  ```
 
 - With OIDC (`aws-actions/configure-aws-credentials`), presigned links are valid at most as long as the temporary
   session; use a long-lived presign key if links must last for days.
