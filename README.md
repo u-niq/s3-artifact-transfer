@@ -70,7 +70,8 @@ Credentials come from the environment only (`AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCE
 `aws-actions/configure-aws-credentials`). The runner needs **AWS CLI v2 ≥ 2.13** (preinstalled on GitHub-hosted
 runners; self-hosted runners must bring it: [installation](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html)).
 Both actions are JavaScript actions on `node24` (no build, no dependencies; only the S3 calls go to the AWS CLI), so
-self-hosted runners need a runner version that supports `node24`. Linux runners are supported; macOS should work.
+self-hosted runners need a runner version that supports `node24`. Linux, macOS and Windows runners are
+supported; the end-to-end tests run on all three.
 
 Files are stored one by one (no zip) at `<prefix><owner>/<repo>/<run-id>/<run-attempt>/<name>/<path>`.
 
@@ -222,9 +223,9 @@ Limits to keep in mind when using `presign-days`:
 
 ### Provider: Scaleway
 
-Tested on fr-par: tag-filtered lifecycle rules (more than 1000 rules accepted), expiration of tagged objects (without
-delete markers), SHA256 checksums, presigned links serving `text/html` inline. Scaleway's lifecycle runs can lag
-behind by a few days, so objects may stay longer than their retention class, never shorter.
+Scaleway supports everything the actions need: lifecycle rules with tag filters, SHA256 checksums and presigned links
+that serve `text/html` inline. Expired objects are deleted without leaving delete markers. Scaleway's lifecycle runs
+can lag behind by a few days, so objects may stay longer than their retention class, never shorter.
 
 - **Endpoint:** `https://s3.<region>.scw.cloud` (e.g. `https://s3.fr-par.scw.cloud`), region `fr-par`.
 - **Public access:** Scaleway buckets are private by default; keep the bucket ACL `private` and do not add a public
@@ -242,9 +243,8 @@ behind by a few days, so objects may stay longer than their retention class, nev
 
   According to Scaleway's documentation, `ObjectStorageObjectsRead` covers `GetObject`, `HeadObject` and
   `ListObjectsV2`, and `ObjectStorageObjectsWrite` covers objects and their tags. Neither includes deleting objects or
-  changing bucket settings. **Not yet verified** with a key that has only these sets; if listing fails, add
-  `ObjectStorageBucketsRead` (read-only, harmless) to the writer and reader. New permissions can take a few minutes to
-  apply.
+  changing bucket settings. If listing objects fails with these sets, add `ObjectStorageBucketsRead` (read-only) to the
+  writer and reader. New permissions can take a few minutes to apply.
 
 - **API keys:** the key's **preferred project must be the bucket's project**; Scaleway's S3 API resolves buckets in
   that project only. The preferred project alone grants nothing, the IAM policy above is still needed. Symptom of a

@@ -2,6 +2,7 @@
 
 import { mkdirSync, realpathSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { toPosix } from "../lib/glob.ts";
 import { S3, boolInput, pool, checkCli, checkName, fail, input, requireEnv, setOutput, warn } from "../lib/common.ts";
 
 export interface AttemptFilter {
@@ -20,9 +21,13 @@ export function sortAttempts(folders: string[], filter: AttemptFilter): number[]
         .sort((a, b) => b - a);
 }
 
-/** Unsafe relative key: absolute or with a '..' segment. */
+/**
+ * Unsafe relative key: absolute (also "C:..." or "\\...") or with a '..' segment. Backslashes count as separators,
+ * because they are separators on Windows runners.
+ */
 export function isUnsafeRelKey(rel: string): boolean {
-    return rel.startsWith("/") || rel.split("/").includes("..");
+    const k = rel.replaceAll("\\", "/");
+    return k.startsWith("/") || /^[A-Za-z]:/.test(k) || k.split("/").includes("..");
 }
 
 export interface DownloadedArtifact {
@@ -112,7 +117,7 @@ async function download(s3: S3): Promise<void> {
         const target = name || merge ? destAbs : join(destAbs, n);
         mkdirSync(target, { recursive: true });
         console.log(`Downloading artifact '${n}' from attempt ${attempt} (${keys.length} file(s)) to ${target}`);
-        await s3.aws(["s3", "cp", "--recursive", s3.uri(prefix), `${target}/`, "--no-progress", "--only-show-errors"], `Download of artifact '${n}'`);
+        await s3.aws(["s3", "cp", "--recursive", s3.uri(prefix), `${toPosix(target)}/`, "--no-progress", "--only-show-errors"], `Download of artifact '${n}'`);
         return { name: n, attempt, files: keys.length };
     });
 

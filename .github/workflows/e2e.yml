@@ -1,6 +1,7 @@
 name: E2E Test
-# Runs the actions from this checkout against a real bucket, one job per scenario. The download jobs run on
-# other runners than the uploads, like real workflows do.
+# Runs the actions from this checkout against a real bucket, one job per scenario, each on Linux, macOS and
+# Windows. The download jobs run on other runners than the uploads, like real workflows do; "download all"
+# fetches the artifacts uploaded on every OS, so files cross operating systems too.
 #
 # Configure as repository secrets (also the non-secret values, so they are masked in the public logs):
 #   S3AT_TEST_BUCKET, S3AT_TEST_ENDPOINT, S3AT_TEST_REGION, S3AT_TEST_ACCESS_KEY_ID, S3AT_TEST_SECRET_ACCESS_KEY
@@ -18,35 +19,47 @@ env:
   AWS_ACCESS_KEY_ID: ${{ secrets.S3AT_TEST_ACCESS_KEY_ID }}
   AWS_SECRET_ACCESS_KEY: ${{ secrets.S3AT_TEST_SECRET_ACCESS_KEY }}
 
+defaults:
+  run:
+    shell: bash # also on Windows (Git Bash), so the test steps are the same everywhere
+
 jobs:
   upload-with-summary:
-    name: Upload with job summary
+    name: Upload with job summary (${{ matrix.os }})
     if: github.repository == 'u-niq/s3-artifact-transfer' && github.actor != 'dependabot[bot]'
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
       - run: test/e2e-files.sh out
-      - name: Upload artifact "e2e"
+      - name: Upload artifact "e2e-${{ matrix.os }}"
         uses: ./upload
         with:
           bucket: ${{ secrets.S3AT_TEST_BUCKET }}
           endpoint: ${{ secrets.S3AT_TEST_ENDPOINT }}
           region: ${{ secrets.S3AT_TEST_REGION }}
           prefix: e2e/
-          name: e2e
+          name: e2e-${{ matrix.os }}
           path: out
           retention-days: 1
           if-no-files-found: error
           summary: true
 
   upload-with-links:
-    name: Upload with presigned links
+    name: Upload with presigned links (${{ matrix.os }})
     if: github.repository == 'u-niq/s3-artifact-transfer' && github.actor != 'dependabot[bot]'
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
       - run: test/e2e-files.sh out
-      - name: Upload artifact "e2e-with-links"
+      - name: Upload artifact "e2e-with-links-${{ matrix.os }}"
         id: upload
         uses: ./upload
         with:
@@ -54,7 +67,7 @@ jobs:
           endpoint: ${{ secrets.S3AT_TEST_ENDPOINT }}
           region: ${{ secrets.S3AT_TEST_REGION }}
           prefix: e2e/
-          name: e2e-with-links
+          name: e2e-with-links-${{ matrix.os }}
           path: out
           retention-days: 1
           if-no-files-found: error
@@ -75,13 +88,17 @@ jobs:
           test "$type" = "text/html; charset=utf-8"
 
   download-by-name:
-    name: Download one artifact by name
+    name: Download one artifact by name (${{ matrix.os }})
     needs: upload-with-summary
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
       - run: test/e2e-files.sh expected
-      - name: Download artifact "e2e"
+      - name: Download artifact "e2e-${{ matrix.os }}"
         id: download
         uses: ./download
         with:
@@ -89,17 +106,26 @@ jobs:
           endpoint: ${{ secrets.S3AT_TEST_ENDPOINT }}
           region: ${{ secrets.S3AT_TEST_REGION }}
           prefix: e2e/
-          name: e2e
+          name: e2e-${{ matrix.os }}
           path: back
       - name: Compare with the uploaded files
         env:
           DOWNLOAD_PATH: ${{ steps.download.outputs.download-path }}
-        run: diff -r expected "$DOWNLOAD_PATH"
+        run: |
+          set -euo pipefail
+          dir="$DOWNLOAD_PATH"
+          # the output is a native path; Git Bash on Windows wants it in its own form
+          if command -v cygpath >/dev/null; then dir="$(cygpath -u "$dir")"; fi
+          diff -r expected "$dir"
 
   download-all:
-    name: Download all artifacts of the run
+    name: Download all artifacts of the run (${{ matrix.os }})
     needs: [upload-with-summary, upload-with-links]
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
       - run: test/e2e-files.sh expected
@@ -114,8 +140,9 @@ jobs:
       - name: Compare with the uploaded files
         run: |
           set -euo pipefail
-          diff -r expected all/e2e
-          diff -r expected all/e2e-with-links
+          # both uploads from each of the three operating systems
+          test "$(find all -mindepth 1 -maxdepth 1 -type d | wc -l)" -eq 6
+          for dir in all/*; do diff -r expected "$dir"; done
 
   # The root action is only a Marketplace signpost and must fail with a hint to /upload and /download.
   # Its error annotation is expected and carries this job's name in the run summary.

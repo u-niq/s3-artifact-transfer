@@ -14,4 +14,8 @@ test("unsafe keys", () => {
     assert.ok(isUnsafeRelKey("a/../../x"));
     assert.ok(isUnsafeRelKey("/etc/passwd"));
     assert.ok(!isUnsafeRelKey("a/..b/c"));
+    assert.ok(isUnsafeRelKey("a\\..\\..\\x"));
+    assert.ok(isUnsafeRelKey("C:/Windows/x"));
+    assert.ok(isUnsafeRelKey("\\\\server\\share\\x"));
+    assert.ok(!isUnsafeRelKey("sub/c.txt"));
 });

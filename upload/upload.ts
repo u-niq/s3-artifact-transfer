@@ -2,7 +2,7 @@
 
 import { statSync } from "node:fs";
 import { contentTypeFor } from "../lib/content-type.ts";
-import { parsePatterns, resolveFiles } from "../lib/glob.ts";
+import { parsePatterns, relativeTo, resolveFiles } from "../lib/glob.ts";
 import {
     S3,
     appendSummary,
@@ -146,7 +146,7 @@ async function upload(s3: S3): Promise<void> {
     console.log(`Uploading ${files.length} file(s) to ${s3.uri(artifactPrefix)} (retention class: ${cls} days)`);
 
     const uploaded = await pool(files, CONCURRENCY, async (file): Promise<UploadedFile> => {
-        const rel = base === "/" ? file.slice(1) : file.slice(base.length + 1);
+        const rel = relativeTo(file, base) ?? fail(`File ${file} is outside the artifact's base directory ${base}.`);
         if (/[\r\n]/.test(rel)) fail(`File names with line breaks are not supported: ${rel}`);
         const key = artifactPrefix + rel;
         const type = fixedType || contentTypeFor(rel);
