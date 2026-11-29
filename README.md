@@ -1,8 +1,22 @@
-# S3 Artifact Transfer (GitHub Action) <!-- omit from toc -->
+# S3 Artifact Transfer <!-- omit from toc -->
+
+[![CI](https://github.com/u-niq/s3-artifact-transfer/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/u-niq/s3-artifact-transfer/actions/workflows/ci.yml)
+[![E2E Test](https://github.com/u-niq/s3-artifact-transfer/actions/workflows/e2e.yml/badge.svg?branch=main)](https://github.com/u-niq/s3-artifact-transfer/actions/workflows/e2e.yml)
+[![Release](https://img.shields.io/github/v/release/u-niq/s3-artifact-transfer)](https://github.com/u-niq/s3-artifact-transfer/releases)
+[![License: MIT](https://img.shields.io/github/license/u-niq/s3-artifact-transfer)](LICENSE)
+
+**GitHub Actions artifacts in your own S3 bucket: no artifact quota, your region, and reports that open with one click.**
+
+A drop-in replacement for `actions/upload-artifact` and `actions/download-artifact` that stores artifacts in any
+S3-compatible bucket (AWS, Scaleway, MinIO, …) instead of GitHub's artifact storage. Same path patterns, same download
+behaviour, one line to switch.
 
 ## Contents <!-- omit from toc -->
 
-- [Summary](#summary)
+- [Why](#why)
+- [Who it is for](#who-it-is-for)
+- [Quick start](#quick-start)
+- [Compared with `actions/upload-artifact`](#compared-with-actionsupload-artifact)
 - [Usage](#usage)
   - [Common inputs](#common-inputs)
   - [`upload`](#upload)
@@ -11,9 +25,66 @@
 - [Bucket setup](#bucket-setup)
 - [Development](#development)
 
-## Summary
+## Why
 
-Upload and download GitHub Actions artifacts to your own S3-compatible bucket instead of GitHub's artifact storage.
+**Artifact storage fills up.** In private repositories, artifacts count against your account's GitHub storage, shared
+with Packages. When it is used up, uploads fail or the extra storage is billed. Big builds, nightly test runs and
+coverage reports get there fast. In your own bucket there is no quota to hit, and you pay plain object storage prices.
+
+**Your data stays where you want it.** Build outputs, test data and reports land in a bucket you own, in the region you
+choose, under your access policies. That matters when artifacts contain customer data or have to stay in the EU.
+
+**Reports open in the browser, not in a zip.** Files are stored one by one. With presigned links, the job summary links
+every file directly: an HTML test report opens with one click, also for people without access to the repository. Each
+link is read-only, for exactly one file, and expires after at most 7 days.
+
+**Self-hosted runners stay close to their data.** With runners and bucket in the same cloud or region, artifacts do not
+make a round trip through GitHub.
+
+**Retention you control.** Cleanup is done by the bucket's lifecycle rules, not by the action. Storage costs stay
+predictable, and nothing depends on a workflow running.
+
+## Who it is for
+
+- Teams with private repositories and large or many artifacts: builds, test reports, coverage, logs.
+- Companies with data residency or compliance requirements.
+- Teams running self-hosted runners in their own cloud.
+- Anyone who shares HTML reports with people outside GitHub: QA, product owners, customers.
+
+For public repositories with small artifacts, `actions/upload-artifact` is the simpler choice.
+
+## Quick start
+
+1. Create a bucket with the lifecycle rules from [docs/bucket-setup.md](docs/bucket-setup.md) and a key with object
+   read/write permissions.
+2. Store the key in the repository: the key ID as a variable, the secret as a secret.
+3. Replace the GitHub actions and name the bucket:
+
+```diff
+-      - uses: actions/upload-artifact@v4
++      - uses: u-niq/s3-artifact-transfer/upload@v1
+         with:
++          bucket: my-artifacts-bucket
++          endpoint: https://s3.fr-par.scw.cloud
++          region: fr-par
+           name: report
+           path: reports/**
+```
+
+The full example, with credentials and the download side, is under [Usage](#usage).
+
+## Compared with `actions/upload-artifact`
+
+|                         | `actions/upload-artifact`                 | S3 Artifact Transfer                                 |
+| ----------------------- | ----------------------------------------- | ---------------------------------------------------- |
+| Storage                 | GitHub, counts against your quota         | Your S3-compatible bucket                            |
+| Location                | GitHub's data centers                     | Provider and region of your choice                   |
+| Format                  | One zip archive per artifact (default)    | Files one by one                                     |
+| Sharing a file          | Download the zip, needs repository access | Presigned link per file, 1–7 days, no GitHub account |
+| Retention               | 1–90 days                                 | 1–90 days, enforced by lifecycle rules               |
+| Path patterns           | Globs, `!` excludes, hidden files opt-in  | Same                                                 |
+| Download all / by name  | Yes, with `merge-multiple`                | Same                                                 |
+| From other repos / runs | Yes                                       | Yes                                                  |
 
 ## Usage
 
