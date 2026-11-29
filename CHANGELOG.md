@@ -2,6 +2,10 @@
 
 Versioning: `scripts/release.mjs`.
 
+## v0.2.4 — 2026-11-29
+
+_No conventional-commit changes since v0.2.3._
+
 ## v0.2.3 — 2026-11-29
 
 ### Docs
