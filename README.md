@@ -57,16 +57,16 @@ For public repositories with small artifacts, `actions/upload-artifact` is the s
 
 1. Create a bucket with the lifecycle rules from [docs/bucket-setup.md](docs/bucket-setup.md) and a key with object
    read/write permissions.
-2. Store the key in the repository: the key ID as a variable, the secret as a secret.
-3. Replace the GitHub actions and name the bucket:
+2. Store bucket, endpoint, region and key as [repository variables and a secret](#usage).
+3. Replace the GitHub actions and point them to the bucket:
 
 ```diff
 -      - uses: actions/upload-artifact@v4
 +      - uses: u-niq/s3-artifact-transfer/upload@v1
          with:
-+          bucket: my-artifacts-bucket
-+          endpoint: https://s3.fr-par.scw.cloud
-+          region: fr-par
++          bucket: ${{ vars.S3_ARTIFACTS_BUCKET }}
++          endpoint: ${{ vars.S3_ARTIFACTS_ENDPOINT }}
++          region: ${{ vars.S3_ARTIFACTS_REGION }}
            name: report
            path: reports/**
 ```
@@ -88,22 +88,33 @@ The full example, with credentials and the download side, is under [Usage](#usag
 
 ## Usage
 
-Example GitHub Workflow
+Set these on your repository (Settings → Secrets and variables → Actions) and use them in the workflows:
+
+| Name                    | Kind     | Example                       |
+| ----------------------- | -------- | ----------------------------- |
+| `S3_ARTIFACTS_BUCKET`   | Variable | `my-artifacts-bucket`         |
+| `S3_ARTIFACTS_ENDPOINT` | Variable | `https://s3.fr-par.scw.cloud` |
+| `S3_ARTIFACTS_REGION`   | Variable | `fr-par`                      |
+| `S3_ARTIFACTS_KEY_ID`   | Variable | Access key ID                 |
+| `S3_ARTIFACTS_SECRET`   | Secret   | Secret access key             |
+
+The access key ID is a variable on purpose: as a secret, GitHub would mask it inside the
+[presigned links](#presigned-links) and break them. Organization-level variables and secrets work the same way.
 
 ```yaml
 jobs:
   build:
     runs-on: ubuntu-latest # or self-hosted
     env:
-      AWS_ACCESS_KEY_ID: ${{ vars.ARTIFACTS_ACCESS_KEY_ID }} # provide in your repo
-      AWS_SECRET_ACCESS_KEY: ${{ secrets.ARTIFACTS_SECRET_ACCESS_KEY }} # provide in your repo
+      AWS_ACCESS_KEY_ID: ${{ vars.S3_ARTIFACTS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.S3_ARTIFACTS_SECRET }}
     steps:
       - run: ./build.sh
       - uses: u-niq/s3-artifact-transfer/upload@v1
         with:
-          bucket: my-artifacts-bucket
-          endpoint: https://s3.fr-par.scw.cloud
-          region: fr-par
+          bucket: ${{ vars.S3_ARTIFACTS_BUCKET }}
+          endpoint: ${{ vars.S3_ARTIFACTS_ENDPOINT }}
+          region: ${{ vars.S3_ARTIFACTS_REGION }}
           name: report
           path: |
             reports/**
@@ -115,14 +126,14 @@ jobs:
     needs: build
     runs-on: ubuntu-latest # or self-hosted
     env:
-      AWS_ACCESS_KEY_ID: ${{ vars.ARTIFACTS_ACCESS_KEY_ID }} # provide in your repo
-      AWS_SECRET_ACCESS_KEY: ${{ secrets.ARTIFACTS_SECRET_ACCESS_KEY }} # provide in your repo
+      AWS_ACCESS_KEY_ID: ${{ vars.S3_ARTIFACTS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.S3_ARTIFACTS_SECRET }}
     steps:
       - uses: u-niq/s3-artifact-transfer/download@v1
         with:
-          bucket: my-artifacts-bucket
-          endpoint: https://s3.fr-par.scw.cloud
-          region: fr-par
+          bucket: ${{ vars.S3_ARTIFACTS_BUCKET }}
+          endpoint: ${{ vars.S3_ARTIFACTS_ENDPOINT }}
+          region: ${{ vars.S3_ARTIFACTS_REGION }}
           name: report
           path: report
       - run: ./check-reports.sh
@@ -197,7 +208,7 @@ Limits to keep in mind when using `presign-days`:
   deleted, or, with temporary credentials (OIDC), when the session ends. A 7-day link signed with a key that expires in
   3 days is valid for 3 days.
 - **The access key ID must not be a GitHub secret.** Otherwise GitHub masks it inside the links with asterisks
-  (`***`) and the links break. Use `vars.XXX` for the key ID (see [Usage](#usage)).
+  (`***`) and the links break. Use a variable for the key ID (see [Usage](#usage)).
 
 ## Bucket setup
 
