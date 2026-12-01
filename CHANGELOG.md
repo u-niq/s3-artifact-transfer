@@ -2,6 +2,13 @@
 
 Versioning: [release-please](https://github.com/googleapis/release-please) (release PR on `main`).
 
+## [1.0.1](https://github.com/u-niq/s3-artifact-transfer/compare/v1.0.0...v1.0.1) (2026-12-01)
+
+
+### Docs
+
+* use repository variables in the usage example ([#8](https://github.com/u-niq/s3-artifact-transfer/issues/8)) ([1a983a9](https://github.com/u-niq/s3-artifact-transfer/commit/1a983a92a399aeacbc7cf28096f61cea52b04d79))
+
 ## [1.0.0](https://github.com/u-niq/s3-artifact-transfer/compare/v0.3.0...v1.0.0) (2026-11-29)
 
 
